@@ -18,9 +18,19 @@ from pypdf import PdfReader
 
 # ---------------- image enhancement ----------------
 
+def _to_gray(bgr: np.ndarray) -> np.ndarray:
+    """Grayscale with auto-inversion for dark images (white text on black,
+    e.g. presentation slides / dark-mode screenshots). OCR expects dark
+    text on a light background, so flip dark images first."""
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    if float(np.mean(gray)) < 127:
+        gray = 255 - gray
+    return gray
+
+
 def enhance_for_ocr(bgr: np.ndarray) -> np.ndarray:
     """Clean a scanned/photo document image so OCR works better."""
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    gray = _to_gray(bgr)
     # gentle denoise
     denoised = cv2.fastNlMeansDenoising(gray, None, h=10)
     # contrast boost (CLAHE)
@@ -39,7 +49,7 @@ def ocr_image(bgr: np.ndarray, enhance: bool = True) -> str:
     if enhance:
         img = enhance_for_ocr(bgr)
     else:
-        img = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        img = _to_gray(bgr)
     text = pytesseract.image_to_string(Image.fromarray(img), config="--psm 6")
     return text.strip()
 
@@ -60,7 +70,7 @@ def ocr_rows_from_image(bgr: np.ndarray, enhance: bool = True, col_gap_px: int =
     if enhance:
         img = enhance_for_ocr(bgr)
     else:
-        img = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        img = _to_gray(bgr)
     data = pytesseract.image_to_data(
         Image.fromarray(img), config="--psm 6", output_type=pytesseract.Output.DICT
     )
