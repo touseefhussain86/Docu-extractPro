@@ -1,6 +1,7 @@
 """DocuExtract Pro — Streamlit web interface.
 
-Upload a PDF or scanned image -> get editable Excel / Word / TXT / CSV.
+Upload a PDF or scanned image -> choose your output format (cleaned
+picture, Excel, Word, Text or CSV) -> preview it -> download it.
 Run:  streamlit run app.py   (or double-click run_app.bat on Windows)
 """
 import streamlit as st
@@ -25,7 +26,7 @@ with st.sidebar:
     enhance = st.checkbox("Enhance image before OCR (recommended for scans/photos)", value=True)
     st.markdown("---")
     st.markdown("**Supported inputs:** PDF, JPG, PNG, BMP, TIFF")
-    st.markdown("**Outputs:** Excel (.xlsx), Word (.docx), TXT, CSV")
+    st.markdown("**Outputs:** Picture (PNG), Excel (.xlsx), Word (.docx), Text (.txt), CSV (.csv)")
     st.markdown("---")
     st.info("Tip: PDFs with a text layer convert instantly and exactly. "
             "Scanned images go through cleanup + OCR.")
@@ -54,37 +55,88 @@ if uploaded is not None:
         st.subheader("📤 Extracted Text")
         st.text_area("Text", result["text"], height=320, label_visibility="collapsed")
 
-    st.subheader("📊 Structured Preview (how it will look in Excel)")
-    if result["rows"]:
-        st.dataframe(result["rows"], use_container_width=True)
-    else:
-        st.warning("No text rows detected. Try a clearer scan.")
+    # ---------- output format selection ----------
+    st.subheader("🎯 Choose your output format")
+    fmt = st.radio(
+        "Preview & download as:",
+        ["🖼️ Picture (cleaned image)", "📊 Excel", "📝 Word", "📄 Text", "🧾 CSV", "📦 All formats"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
 
-    st.subheader("⬇️ Download")
-    d1, d2, d3, d4 = st.columns(4)
-    with d1:
+    def picture_download():
+        if result["cleaned_image"] is None:
+            st.info("Picture preview is available for image uploads (JPG/PNG/BMP/TIFF). "
+                    "For PDFs, choose Excel, Word, Text or CSV.")
+            return
+        buf = io.BytesIO()
+        result["cleaned_image"].save(buf, format="PNG")
         st.download_button(
-            "Excel (.xlsx)",
+            "⬇️ Download cleaned picture (.png)",
+            buf.getvalue(),
+            file_name=f"{base_name}_cleaned.png",
+            mime="image/png",
+        )
+
+    def excel_download():
+        st.download_button(
+            "⬇️ Download Excel (.xlsx)",
             rows_to_excel_bytes(result["rows"]),
             file_name=f"{base_name}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
-    with d2:
+
+    def word_download():
         st.download_button(
-            "Word (.docx)",
+            "⬇️ Download Word (.docx)",
             text_to_docx_bytes(result["text"], title=base_name),
             file_name=f"{base_name}.docx",
             mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
-    with d3:
-        st.download_button("Text (.txt)", result["text"], file_name=f"{base_name}.txt")
-    with d4:
-        st.download_button("CSV (.csv)", rows_to_csv_text(result["rows"]), file_name=f"{base_name}.csv")
+
+    def text_download():
+        st.download_button("⬇️ Download Text (.txt)", result["text"], file_name=f"{base_name}.txt")
+
+    def csv_download():
+        st.download_button("⬇️ Download CSV (.csv)", rows_to_csv_text(result["rows"]), file_name=f"{base_name}.csv")
+
+    # ---------- preview for the chosen format ----------
+    st.subheader("👀 Preview")
+    if fmt.startswith("🖼️"):
+        if result["cleaned_image"] is not None:
+            st.image(result["cleaned_image"], caption="Cleaned picture (ready to download)", use_container_width=True)
+        picture_download()
+    elif fmt.startswith("📊") or fmt.startswith("🧾"):
+        if result["rows"]:
+            st.dataframe(result["rows"], use_container_width=True)
+        else:
+            st.warning("No text rows detected. Try a clearer scan.")
+        excel_download() if fmt.startswith("📊") else csv_download()
+    elif fmt.startswith("📝") or fmt.startswith("📄"):
+        st.text_area("Preview", result["text"], height=320, label_visibility="collapsed")
+        word_download() if fmt.startswith("📝") else text_download()
+    else:  # All formats
+        if result["cleaned_image"] is not None:
+            st.image(result["cleaned_image"], caption="Cleaned picture", use_container_width=True)
+        if result["rows"]:
+            st.dataframe(result["rows"], use_container_width=True)
+        d1, d2, d3, d4, d5 = st.columns(5)
+        with d1:
+            picture_download()
+        with d2:
+            excel_download()
+        with d3:
+            word_download()
+        with d4:
+            text_download()
+        with d5:
+            csv_download()
 else:
     st.markdown("### How it works")
     st.markdown(
         "1. **Upload** a PDF or a photo/scan of a document\n"
         "2. **Cleanup + OCR** reads the text (shadows and noise are reduced first)\n"
-        "3. **Download** as Excel, Word, TXT or CSV — fully editable\n\n"
+        "3. **Choose your format** — cleaned picture, Excel, Word, Text or CSV\n"
+        "4. **Preview & download** — fully editable output\n\n"
         "Try it with the sample files in the `samples/` folder."
     )

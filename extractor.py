@@ -180,12 +180,14 @@ def rows_to_csv_text(rows) -> str:
 def convert(file_bytes: bytes, filename: str, enhance: bool = True) -> dict:
     """Convert an uploaded PDF/image into text + structured rows.
 
-    Returns dict with keys: text, rows, kind ('pdf' or 'image').
+    Returns dict with keys: text, rows, kind ('pdf' or 'image'), and
+    cleaned_image (PIL image after cleanup, image uploads only).
     """
     name = filename.lower()
     if name.endswith(".pdf"):
         text = extract_pdf_text(file_bytes)
-        return {"text": text, "rows": text_to_rows(text), "kind": "pdf"}
+        return {"text": text, "rows": text_to_rows(text), "kind": "pdf",
+                "cleaned_image": None}
     # image path: OCR with positions so tables become real cells
     pil = Image.open(io.BytesIO(file_bytes))
     bgr = cv2.cvtColor(np.array(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
@@ -193,4 +195,5 @@ def convert(file_bytes: bytes, filename: str, enhance: bool = True) -> dict:
     if not rows:  # fallback to plain OCR text
         text = ocr_image(bgr, enhance=enhance)
         rows = text_to_rows(text)
-    return {"text": text, "rows": rows, "kind": "image"}
+    cleaned = Image.fromarray(enhance_for_ocr(bgr)) if enhance else pil.convert("RGB")
+    return {"text": text, "rows": rows, "kind": "image", "cleaned_image": cleaned}
