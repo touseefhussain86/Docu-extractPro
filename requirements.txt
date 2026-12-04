@@ -1,0 +1,9 @@
+streamlit
+opencv-python-headless
+pytesseract
+Pillow
+pypdf
+openpyxl
+python-docx
+numpy
+reportlab
