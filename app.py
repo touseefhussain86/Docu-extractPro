@@ -138,5 +138,6 @@ else:
         "2. **Cleanup + OCR** reads the text (shadows and noise are reduced first)\n"
         "3. **Choose your format** — cleaned picture, Excel, Word, Text or CSV\n"
         "4. **Preview & download** — fully editable output\n\n"
-        "Try it with the sample files in the `samples/` folder."
+        "No file handy? Any phone photo of a printed document works — "
+        "upload it and watch the text come out."
     )
